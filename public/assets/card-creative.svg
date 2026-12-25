@@ -1,0 +1,26 @@
+<svg preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <radialGradient id="ccBg2" cx="50%" cy="46%" r="66%">
+      <stop offset="0%" stop-color="#2563eb" stop-opacity="0.58"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#030612"/>
+    </radialGradient>
+    <radialGradient id="buddy" cx="38%" cy="30%" r="65%">
+      <stop offset="0%" stop-color="#bae6fd"/>
+      <stop offset="50%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#1e3a8a"/>
+    </radialGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#ccBg2)"/>
+  <ellipse cx="320" cy="318" rx="145" ry="26" fill="#38bdf8" opacity="0.2"/>
+  <g transform="translate(320, 205)">
+    <circle cx="0" cy="-38" r="56" fill="url(#buddy)"/>
+    <ellipse cx="0" cy="52" rx="64" ry="56" fill="url(#buddy)"/>
+    <ellipse cx="-68" cy="34" rx="22" ry="14" transform="rotate(-24 -68 34)" fill="url(#buddy)"/>
+    <ellipse cx="68" cy="34" rx="22" ry="14" transform="rotate(24 68 34)" fill="url(#buddy)"/>
+    <circle cx="-18" cy="-42" r="7" fill="#090d16"/>
+    <circle cx="18" cy="-42" r="7" fill="#090d16"/>
+    <circle cx="-16" cy="-44" r="2.2" fill="#ffffff"/>
+    <circle cx="20" cy="-44" r="2.2" fill="#ffffff"/>
+  </g>
+</svg>

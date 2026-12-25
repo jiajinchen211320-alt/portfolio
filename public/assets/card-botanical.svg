@@ -1,0 +1,22 @@
+<svg preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400">
+  <defs>
+    <radialGradient id="botBg2" cx="45%" cy="48%" r="68%">
+      <stop offset="0%" stop-color="#14532d"/>
+      <stop offset="60%" stop-color="#052e16"/>
+      <stop offset="100%" stop-color="#02120a"/>
+    </radialGradient>
+    <linearGradient id="leafRich" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#86efac"/>
+      <stop offset="50%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="400" fill="url(#botBg2)"/>
+  <g transform="translate(320, 215)">
+    <path d="M0 150 Q -6 10 0 -135" stroke="#4ade80" stroke-width="4" fill="none" opacity="0.65"/>
+    <path d="M0 10 C -115 -22 -142 -118 -26 -136 C 12 -74 12 -22 0 10 Z" fill="url(#leafRich)" opacity="0.92"/>
+    <path d="M0 0 C 115 -30 142 -112 28 -126 C -8 -66 -8 -18 0 0 Z" fill="url(#leafRich)" opacity="0.82"/>
+    <path d="M0 78 C -104 56 -126 -30 -32 -42 C 0 8 0 50 0 78 Z" fill="#16a34a" opacity="0.76"/>
+    <path d="M0 84 C 102 62 126 -24 32 -36 C 0 14 0 55 0 84 Z" fill="#15803d" opacity="0.84"/>
+  </g>
+</svg>

@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.tmp-media/
+.DS_Store
+*.local
