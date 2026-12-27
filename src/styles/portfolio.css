@@ -3131,9 +3131,14 @@ textarea {
   align-items: center;
   gap: 6px;
   flex-wrap: nowrap;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow-x: auto;
-  max-width: 100%;
   scrollbar-width: none;
+}
+
+.lightbox-pdf-top-actions .lightbox-controls {
+  flex-shrink: 0;
 }
 
 .lightbox-pdf-pills::-webkit-scrollbar {
