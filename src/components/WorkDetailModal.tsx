@@ -6,6 +6,7 @@ import {
   ChevronRight,
   FileText,
   FileUp,
+  GripVertical,
   ImagePlus,
   Link2,
   Maximize2,
@@ -296,6 +297,8 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
   const [videoUrlInputOpen, setVideoUrlInputOpen] = useState(false);
   const [videoUrlDraft, setVideoUrlDraft] = useState('');
   const [linkCopied, setLinkCopied] = useState(false);
+  const [draggedMediaId, setDraggedMediaId] = useState<string | null>(null);
+  const [dragOverMediaId, setDragOverMediaId] = useState<string | null>(null);
   const [fullscreenPdf, setFullscreenPdf] = useState<{
     mediaId: string;
     pageNumber: number;
@@ -431,28 +434,43 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  const MAX_IMAGES = 12;
+  const MAX_VIDEOS = 5;
+  const MAX_PDFS = 20;
+
   const handleAddMedia = async (
     e: React.ChangeEvent<HTMLInputElement>,
     type: 'image' | 'video' | 'pdf'
   ) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files || []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
 
-    const mediaId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    // Persist all uploaded media (videos, PDFs, and all images regardless of size) in IndexedDB
-    const blobToSave =
-      type === 'pdf' && file.type !== 'application/pdf'
-        ? new Blob([file], { type: 'application/pdf' })
-        : file;
-    const idbUrl = await saveMediaBlob(mediaId, blobToSave);
-    const nextItem: WorkMediaItem = {
-      id: mediaId,
-      type,
-      url: idbUrl,
-      caption: file.name,
-    };
-    onUpdateWork({ ...work, media: [...work.media, nextItem] });
+    const currentCount =
+      type === 'image' ? imagesCount : type === 'video' ? videosCount : pdfsCount;
+    const maxAllowed =
+      type === 'image' ? MAX_IMAGES : type === 'video' ? MAX_VIDEOS : MAX_PDFS;
+    const remaining = Math.max(0, maxAllowed - currentCount);
+    const batch = files.slice(0, remaining);
+    if (batch.length === 0) return;
+
+    const added: WorkMediaItem[] = [];
+    for (const file of batch) {
+      const mediaId = `media-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      // Persist all uploaded media (videos, PDFs, and all images regardless of size) in IndexedDB
+      const blobToSave =
+        type === 'pdf' && file.type !== 'application/pdf'
+          ? new Blob([file], { type: 'application/pdf' })
+          : file;
+      const idbUrl = await saveMediaBlob(mediaId, blobToSave);
+      added.push({
+        id: mediaId,
+        type,
+        url: idbUrl,
+        caption: file.name,
+      });
+    }
+    onUpdateWork({ ...work, media: [...work.media, ...added] });
   };
 
   const handleAddVideoUrl = () => {
@@ -486,6 +504,16 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
         m.id === mediaId ? { ...m, caption: nextCaption } : m
       ),
     });
+  };
+
+  const handleReorderMedia = (fromId: string, toId: string) => {
+    const fromIdx = work.media.findIndex((m) => m.id === fromId);
+    const toIdx = work.media.findIndex((m) => m.id === toId);
+    if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return;
+    const next = [...work.media];
+    const [moved] = next.splice(fromIdx, 1);
+    next.splice(toIdx, 0, moved);
+    onUpdateWork({ ...work, media: next });
   };
 
   const handleAddIntroPanel = () => {
@@ -534,23 +562,23 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
                 <button
                   type="button"
                   className="detail-pill-btn"
-                  disabled={imagesCount >= 12}
+                  disabled={imagesCount >= MAX_IMAGES}
                   onClick={() => imageInputRef.current?.click()}
                 >
-                  <ImagePlus size={14} /> 添加图片 {imagesCount}/12
+                  <ImagePlus size={14} /> 添加图片 {imagesCount}/{MAX_IMAGES}
                 </button>
                 <button
                   type="button"
                   className="detail-pill-btn"
-                  disabled={videosCount >= 5}
+                  disabled={videosCount >= MAX_VIDEOS}
                   onClick={() => videoInputRef.current?.click()}
                 >
-                  <Video size={14} /> 上传视频 {videosCount}/5
+                  <Video size={14} /> 上传视频 {videosCount}/{MAX_VIDEOS}
                 </button>
                 <button
                   type="button"
                   className="detail-pill-btn"
-                  disabled={videosCount >= 5}
+                  disabled={videosCount >= MAX_VIDEOS}
                   onClick={() => setVideoUrlInputOpen((v) => !v)}
                 >
                   <Link2 size={14} /> 视频链接
@@ -558,10 +586,10 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
                 <button
                   type="button"
                   className="detail-pill-btn"
-                  disabled={pdfsCount >= 5}
+                  disabled={pdfsCount >= MAX_PDFS}
                   onClick={() => pdfInputRef.current?.click()}
                 >
-                  <FileUp size={14} /> 上传 PDF {pdfsCount}/5
+                  <FileUp size={14} /> 上传 PDF {pdfsCount}/{MAX_PDFS}
                 </button>
                 {!work.introPanel && (
                   <button
@@ -650,21 +678,74 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
         {work.media.length > 1 && (
           <div className="media-jump-strip" aria-label="快速定位素材">
             {work.media.map((item, idx) => (
-              <button
+              <div
                 key={`jump-${item.id}`}
-                type="button"
-                className="media-jump-pill"
+                role="button"
+                tabIndex={0}
+                draggable={!isPreview}
+                title={isPreview ? undefined : '拖拽可调整展示顺序 · 点击快速定位'}
+                className={`media-jump-pill ${!isPreview ? 'is-sortable' : ''} ${
+                  draggedMediaId === item.id ? 'is-dragging' : ''
+                } ${
+                  dragOverMediaId === item.id && draggedMediaId !== item.id
+                    ? 'is-drag-target'
+                    : ''
+                }`}
                 onClick={() => {
                   const el = mediaItemRefs.current.get(item.id);
                   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    const el = mediaItemRefs.current.get(item.id);
+                    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  }
+                }}
+                onDragStart={(e) => {
+                  if (isPreview) return;
+                  setDraggedMediaId(item.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', item.id);
+                }}
+                onDragOver={(e) => {
+                  if (isPreview) return;
+                  const fromId = draggedMediaId || e.dataTransfer.getData('text/plain');
+                  if (!fromId || fromId === item.id) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = 'move';
+                  if (dragOverMediaId !== item.id) setDragOverMediaId(item.id);
+                }}
+                onDragLeave={() => {
+                  if (dragOverMediaId === item.id) setDragOverMediaId(null);
+                }}
+                onDrop={(e) => {
+                  if (isPreview) return;
+                  e.preventDefault();
+                  const fromId = draggedMediaId || e.dataTransfer.getData('text/plain');
+                  if (fromId && fromId !== item.id) {
+                    handleReorderMedia(fromId, item.id);
+                  }
+                  setDraggedMediaId(null);
+                  setDragOverMediaId(null);
+                }}
+                onDragEnd={() => {
+                  setDraggedMediaId(null);
+                  setDragOverMediaId(null);
+                }}
               >
+                {!isPreview && (
+                  <GripVertical size={12} className="jump-grip" aria-hidden="true" />
+                )}
                 <span className="jump-type">
                   {item.type === 'pdf' ? 'PDF' : item.type === 'video' ? '视频' : '图'}
                 </span>
                 <span>{item.caption || `素材 ${idx + 1}`}</span>
-              </button>
+              </div>
             ))}
+            {!isPreview && (
+              <span className="media-sort-hint">拖拽标签可自由排序</span>
+            )}
           </div>
         )}
 
@@ -843,6 +924,7 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
           ref={pdfInputRef}
           type="file"
           accept="application/pdf,.pdf"
+          multiple
           hidden
           onChange={(e) => handleAddMedia(e, 'pdf')}
         />

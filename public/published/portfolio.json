@@ -178,7 +178,7 @@
       },
       {
         "id": "w5",
-        "title": "赛事竞赛作品集",
+        "title": "赛事竞赛作品",
         "subtitle": "国家级 / 省级技能大赛 · 学科艺术设计竞赛作品合集",
         "cover": "published/pdf-cover-w5-1798201341839.webp",
         "crop": {
@@ -194,6 +194,18 @@
             "caption": "YANN长白山矿泉水包装设计.pdf"
           },
           {
+            "id": "media-1798335684495-p88j",
+            "type": "pdf",
+            "url": "published/media-1798335684495-p88j.pdf",
+            "caption": "月光花园包装提案12页.pdf"
+          },
+          {
+            "id": "media-1798335863454-nvwy",
+            "type": "pdf",
+            "url": "published/media-1798335863454-nvwy.pdf",
+            "caption": "欧伯霍夫罗德玫瑰园包装提案.pdf"
+          },
+          {
             "id": "media-1798193882234-sjzx",
             "type": "pdf",
             "url": "published/media-1798193882234-sjzx.pdf",
@@ -204,18 +216,6 @@
             "type": "video",
             "url": "published/media-1798193968274-ludq.mp4",
             "caption": "荆见-网页交互演示视频-4K60FPS.mp4"
-          },
-          {
-            "id": "media-1798196555818-5x5y",
-            "type": "pdf",
-            "url": "published/media-1798196555818-5x5y.pdf",
-            "caption": "26大学生广告艺术节学院奖银奖1.pdf"
-          },
-          {
-            "id": "media-1798206917239-idnc",
-            "type": "pdf",
-            "url": "published/media-1798206917239-idnc.pdf",
-            "caption": "1"
           },
           {
             "id": "media-1798207050309-c2sh",
