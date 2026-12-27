@@ -22,7 +22,6 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
 }) => {
   const avatarInputRef = useRef<HTMLInputElement>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
@@ -93,17 +92,21 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
     const rect = e.currentTarget.getBoundingClientRect();
     const px = (e.clientX - rect.left) / rect.width - 0.5;
     const py = (e.clientY - rect.top) / rect.height - 0.5;
-    e.currentTarget.style.setProperty('--px', px.toFixed(3));
-    e.currentTarget.style.setProperty('--py', py.toFixed(3));
-    e.currentTarget.style.setProperty('--mx', `${((px + 0.5) * 100).toFixed(1)}%`);
-    e.currentTarget.style.setProperty('--my', `${((py + 0.5) * 100).toFixed(1)}%`);
-    setTilt({ rx: -py * 8, ry: px * 10 });
+    const st = e.currentTarget.style;
+    st.setProperty('--px', px.toFixed(3));
+    st.setProperty('--py', py.toFixed(3));
+    st.setProperty('--mx', `${((px + 0.5) * 100).toFixed(1)}%`);
+    st.setProperty('--my', `${((py + 0.5) * 100).toFixed(1)}%`);
+    st.setProperty('--tilt-x', `${(-py * 8).toFixed(2)}deg`);
+    st.setProperty('--tilt-y', `${(px * 10).toFixed(2)}deg`);
   };
 
   const handleMouseLeave = (e: React.MouseEvent<HTMLDivElement>) => {
-    e.currentTarget.style.setProperty('--px', '0');
-    e.currentTarget.style.setProperty('--py', '0');
-    setTilt({ rx: 0, ry: 0 });
+    const st = e.currentTarget.style;
+    st.setProperty('--px', '0');
+    st.setProperty('--py', '0');
+    st.setProperty('--tilt-x', '0deg');
+    st.setProperty('--tilt-y', '0deg');
   };
 
   const notesFull = data.notes.length >= 4;
@@ -122,7 +125,8 @@ export const AboutSection: React.FC<AboutSectionProps> = ({
             <div
               className="m5m3-avatar-frame"
               style={{
-                transform: `perspective(1100px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+                transform:
+                  'perspective(1100px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))',
               }}
               onMouseMove={handleMouseMove}
               onMouseLeave={handleMouseLeave}

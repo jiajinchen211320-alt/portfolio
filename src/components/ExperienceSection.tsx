@@ -21,9 +21,9 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
   } | null>(null);
   const [revealedIds, setRevealedIds] = useState<Set<string>>(new Set());
   const [headerRevealed, setHeaderRevealed] = useState(false);
-  const [spineProgress, setSpineProgress] = useState(0);
 
   const timelineRef = useRef<HTMLDivElement>(null);
+  const spineFillRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -33,25 +33,28 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
     return () => window.clearTimeout(timer);
   }, [deletedUndo]);
 
-  // Scroll-triggered directional reveal + dynamic glowing spine progress
+  // Scroll-triggered directional reveal + dynamic glowing spine progress (rAF throttled, zero React re-render for spine)
   useEffect(() => {
-    const updateScrollAnimations = () => {
+    let rafId: number | null = null;
+
+    const runUpdate = () => {
+      rafId = null;
       const vh = window.innerHeight || 800;
 
       if (headerRef.current) {
         const hRect = headerRef.current.getBoundingClientRect();
-        if (hRect.top < vh * 0.9) setHeaderRevealed(true);
-        else if (hRect.top > vh + 60) setHeaderRevealed(false);
+        if (hRect.top < vh * 0.9) setHeaderRevealed((v) => (v ? v : true));
+        else if (hRect.top > vh + 60) setHeaderRevealed((v) => (v ? false : v));
       }
 
-      if (timelineRef.current) {
+      if (timelineRef.current && spineFillRef.current) {
         const tRect = timelineRef.current.getBoundingClientRect();
         const triggerY = vh * 0.72;
         const pct = Math.max(
           0,
           Math.min(100, ((triggerY - tRect.top) / Math.max(1, tRect.height)) * 100)
         );
-        setSpineProgress(pct);
+        spineFillRef.current.style.transform = `scaleY(${(pct / 100).toFixed(4)})`;
       }
 
       setRevealedIds((prev) => {
@@ -75,12 +78,18 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
       });
     };
 
-    updateScrollAnimations();
-    window.addEventListener('scroll', updateScrollAnimations, { passive: true });
-    window.addEventListener('resize', updateScrollAnimations, { passive: true });
+    const scheduleUpdate = () => {
+      if (rafId !== null) return;
+      rafId = window.requestAnimationFrame(runUpdate);
+    };
+
+    runUpdate();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate, { passive: true });
     return () => {
-      window.removeEventListener('scroll', updateScrollAnimations);
-      window.removeEventListener('resize', updateScrollAnimations);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
     };
   }, [data.items]);
 
@@ -199,10 +208,7 @@ export const ExperienceSection: React.FC<ExperienceSectionProps> = ({
 
         <div ref={timelineRef} className="m5m3-timeline">
           <div className="m5m3-timeline-spine" aria-hidden="true">
-            <div
-              className="m5m3-timeline-spine-fill"
-              style={{ height: `${spineProgress}%` }}
-            />
+            <div ref={spineFillRef} className="m5m3-timeline-spine-fill" />
           </div>
           {data.items.map((item, idx) => {
             const cardOnLeft = idx % 2 === 0;

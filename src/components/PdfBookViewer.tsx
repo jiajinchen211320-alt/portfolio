@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import {
   ChevronLeft,
   ChevronRight,
@@ -10,16 +9,15 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { resolveMediaBlob, resolveMediaUrl } from '../utils/mediaDb';
+import { isPdfCached, loadCachedPdf } from '../utils/pdfCache';
 import { InlineText } from './InlineText';
-
-pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
 interface PdfBookViewerProps {
   url: string;
   caption?: string;
   editable?: boolean;
   fullscreen?: boolean;
+  priority?: boolean;
   initialPage?: number;
   readyToScroll?: boolean;
   scrollRoot?: HTMLElement | null;
@@ -33,6 +31,7 @@ interface PdfPageSlotProps {
   pageNumber: number;
   targetWidth: number;
   defaultRatio: number;
+  fullscreen: boolean;
   viewportRoot: HTMLElement | null;
   clickable?: boolean;
   onClickPage?: (page: number) => void;
@@ -42,14 +41,15 @@ interface PdfPageSlotProps {
 
 /**
  * Lazy-rendered PDF page slot:
- * - Only renders to <canvas> when within ±420px of the scroll viewport
- * - Cleans up far-away canvases (>4 pages away) to stay memory-light & 60fps smooth
+ * - Only renders to <canvas> when within ±750px of the scroll viewport
+ * - Cleans up far-away canvases to stay memory-light & 60fps smooth
  */
 const PdfPageSlot: React.FC<PdfPageSlotProps> = ({
   doc,
   pageNumber,
   targetWidth,
   defaultRatio,
+  fullscreen,
   viewportRoot,
   clickable = false,
   onClickPage,
@@ -67,7 +67,7 @@ const PdfPageSlot: React.FC<PdfPageSlotProps> = ({
     return () => registerRef(pageNumber, null);
   }, [pageNumber, registerRef]);
 
-  // Preload visibility observer (±450px buffer around scroll viewport)
+  // Preload visibility observer (±750px buffer around scroll viewport)
   useEffect(() => {
     const el = slotRef.current;
     if (!el || !viewportRoot) return;
@@ -78,7 +78,7 @@ const PdfPageSlot: React.FC<PdfPageSlotProps> = ({
         if (!entry) return;
         setNearViewport(entry.isIntersecting);
       },
-      { root: viewportRoot, rootMargin: '450px 0px', threshold: 0.01 }
+      { root: viewportRoot, rootMargin: '750px 0px', threshold: 0.01 }
     );
 
     const activeObserver = new IntersectionObserver(
@@ -108,7 +108,8 @@ const PdfPageSlot: React.FC<PdfPageSlotProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const maxDpr = fullscreen ? 1.75 : 1.35;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const key = `${pageNumber}-${Math.round(targetWidth)}-${dpr}`;
     if (renderedKey === key) return;
 
@@ -154,7 +155,7 @@ const PdfPageSlot: React.FC<PdfPageSlotProps> = ({
       cancelled = true;
       renderTask?.cancel();
     };
-  }, [nearViewport, doc, pageNumber, targetWidth, renderedKey]);
+  }, [nearViewport, doc, pageNumber, targetWidth, fullscreen, renderedKey]);
 
   return (
     <div
@@ -199,6 +200,7 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
   caption,
   editable = false,
   fullscreen = false,
+  priority = false,
   initialPage,
   readyToScroll = true,
   scrollRoot = null,
@@ -206,9 +208,9 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
   onRename,
   onReady,
 }) => {
+  const wrapRef = useRef<HTMLDivElement>(null);
   const viewportRef = useRef<HTMLDivElement | null>(null);
   const slotRefs = useRef<Map<number, HTMLDivElement>>(new Map());
-  const docRef = useRef<pdfjsLib.PDFDocumentProxy | null>(null);
   const initialScrolledRef = useRef<number | null>(null);
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
@@ -218,6 +220,9 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
     viewportRef.current = el;
     setViewportEl(el);
   }, []);
+  const [shouldLoad, setShouldLoad] = useState(
+    () => priority || isPdfCached(url)
+  );
   const [blobUrl, setBlobUrl] = useState('');
   const [docState, setDocState] = useState<pdfjsLib.PDFDocumentProxy | null>(null);
   const [numPages, setNumPages] = useState(0);
@@ -229,6 +234,34 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
   const [errorMsg, setErrorMsg] = useState('');
 
   const observerRoot = scrollRoot || viewportEl;
+
+  // Reset lazy load trigger when url or priority changes
+  useEffect(() => {
+    if (priority || isPdfCached(url)) {
+      setShouldLoad(true);
+      return;
+    }
+    setShouldLoad(false);
+    const el = wrapRef.current;
+    if (!el) return;
+
+    if (!scrollRoot) {
+      setShouldLoad(true);
+      return;
+    }
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries[0]?.isIntersecting) {
+          setShouldLoad(true);
+          io.disconnect();
+        }
+      },
+      { root: scrollRoot, rootMargin: '950px 0px', threshold: 0.01 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [url, priority, scrollRoot]);
 
   useEffect(() => {
     if (!viewportEl) return;
@@ -245,66 +278,36 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
   const targetWidth = Math.min(1280, viewportWidth) * zoom;
 
   useEffect(() => {
+    if (!shouldLoad) return;
     let cancelled = false;
     setLoadingDoc(true);
     setErrorMsg('');
-    setPageNum(1);
+    setPageNum(initialPage ?? 1);
     setDocState(null);
 
-    async function loadPdf() {
-      try {
-        const resolvedUrl = await resolveMediaUrl(url);
-        if (!cancelled) setBlobUrl(resolvedUrl);
-
-        let data: ArrayBuffer | null = null;
-        if (url.startsWith('idb://')) {
-          const blob = await resolveMediaBlob(url);
-          if (blob) data = await blob.arrayBuffer();
-        }
-        if (!data && resolvedUrl) {
-          const res = await fetch(resolvedUrl);
-          data = await res.arrayBuffer();
-        }
-        if (!data) throw new Error('无法读取 PDF 文件');
-
-        const task = pdfjsLib.getDocument({ data });
-        const doc = await task.promise;
-        if (cancelled) {
-          void doc.cleanup();
-          return;
-        }
-
-        const firstPage = await doc.getPage(1);
-        const vp = firstPage.getViewport({ scale: 1 });
-        if (!cancelled) {
-          setDefaultRatio(vp.height / vp.width);
-          docRef.current = doc;
-          setDocState(doc);
-          setNumPages(doc.numPages);
-          setLoadingDoc(false);
-          onReadyRef.current?.();
-        }
-      } catch (err) {
-        if (!cancelled) {
-          setErrorMsg(
-            err instanceof Error ? err.message : 'PDF 解析失败，请重新上传'
-          );
-          setLoadingDoc(false);
-          onReadyRef.current?.();
-        }
-      }
-    }
-
-    void loadPdf();
+    loadCachedPdf(url)
+      .then((entry) => {
+        if (cancelled) return;
+        setBlobUrl(entry.blobUrl);
+        setDefaultRatio(entry.defaultRatio);
+        setDocState(entry.doc);
+        setNumPages(entry.numPages);
+        setLoadingDoc(false);
+        onReadyRef.current?.();
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setErrorMsg(
+          err instanceof Error ? err.message : 'PDF 解析失败，请重新上传'
+        );
+        setLoadingDoc(false);
+        onReadyRef.current?.();
+      });
 
     return () => {
       cancelled = true;
-      if (docRef.current) {
-        void docRef.current.cleanup();
-        docRef.current = null;
-      }
     };
-  }, [url]);
+  }, [url, shouldLoad, initialPage]);
 
   const registerSlotRef = useRef((page: number, el: HTMLDivElement | null) => {
     if (el) slotRefs.current.set(page, el);
@@ -340,7 +343,7 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
   };
 
   return (
-    <div className={`detail-pdf-wrap ${fullscreen ? 'is-fullscreen' : ''}`}>
+    <div ref={wrapRef} className={`detail-pdf-wrap ${fullscreen ? 'is-fullscreen' : ''}`}>
       <div className="detail-pdf-bar">
         <span className="pdf-badge">PDF</span>
         <span className="pdf-name" title={editable && onRename ? '点击修改 PDF 名称' : undefined}>
@@ -445,8 +448,13 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
         ref={handleViewportRef}
         className="pdf-canvas-viewport"
       >
-        {loadingDoc ? (
-          <div className="video-loading-box">正在极速解析 PDF 页面...</div>
+        {!shouldLoad || loadingDoc ? (
+          <div className="video-loading-box pdf-skeleton-box">
+            <span className="pdf-loading-shimmer" aria-hidden="true" />
+            <span>
+              {shouldLoad ? '正在按需流式加载 PDF 首页...' : '滑动到此处时自动加载 PDF...'}
+            </span>
+          </div>
         ) : errorMsg ? (
           <div className="video-error-box">
             <p>{errorMsg}</p>
@@ -462,6 +470,7 @@ export const PdfBookViewer: React.FC<PdfBookViewerProps> = ({
                     pageNumber={p}
                     targetWidth={targetWidth}
                     defaultRatio={defaultRatio}
+                    fullscreen={fullscreen}
                     viewportRoot={observerRoot}
                     clickable={!fullscreen && Boolean(onExpand)}
                     onClickPage={(p) => onExpand?.(p)}

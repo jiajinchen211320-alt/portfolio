@@ -9,6 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { PortfolioData, WorkItem } from '../types/portfolio';
+import { publicAssetUrl, resolveMediaUrl } from '../utils/mediaDb';
+import { prefetchPdf } from '../utils/pdfCache';
 import { InlineText } from './InlineText';
 import { CoverCropModal } from './CoverCropModal';
 import { WorkDetailModal } from './WorkDetailModal';
@@ -29,8 +31,6 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
     Math.min(2, Math.max(0, data.items.length - 1))
   );
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
-  const [hoverTilt, setHoverTilt] = useState({ rx: 0, ry: 0 });
-  const [dragOffset, setDragOffset] = useState(0);
   const [cropTargetId, setCropTargetId] = useState<string | null>(null);
   const [detailTargetId, setDetailTargetId] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
@@ -42,6 +42,9 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
   const [confirmDeleteWork, setConfirmDeleteWork] = useState<WorkItem | null>(null);
 
   const carouselRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const dragOffsetRef = useRef(0);
+  const dragRafRef = useRef<number | null>(null);
   const wheelAccumRef = useRef(0);
   const wheelCooldownRef = useRef(0);
   const lastSideClickRef = useRef<{
@@ -69,6 +72,32 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
   const safeIndex = count === 0 ? 0 : Math.min(activeIndex, count - 1);
   const activeWork = data.items[safeIndex];
 
+  // Preload adjacent carousel covers so rotating cards never stalls
+  useEffect(() => {
+    if (count === 0) return;
+    const indices = [safeIndex - 2, safeIndex - 1, safeIndex, safeIndex + 1, safeIndex + 2];
+    const seen = new Set<string>();
+    for (const rawIdx of indices) {
+      const idx = ((rawIdx % count) + count) % count;
+      const cover = data.items[idx]?.cover;
+      if (!cover || seen.has(cover)) continue;
+      seen.add(cover);
+      if (cover.startsWith('idb://')) {
+        void resolveMediaUrl(cover).then((url) => {
+          if (url) {
+            const img = new Image();
+            img.decoding = 'async';
+            img.src = url;
+          }
+        });
+      } else {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = publicAssetUrl(cover);
+      }
+    }
+  }, [count, safeIndex, data.items]);
+
   const handlePrev = useCallback(() => {
     if (count === 0) return;
     setActiveIndex((prev) => (prev - 1 + count) % count);
@@ -95,13 +124,13 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
       if (now < wheelCooldownRef.current) return;
 
       wheelAccumRef.current += horizontalDelta;
-      if (wheelAccumRef.current >= 48) {
+      if (wheelAccumRef.current >= 36) {
         wheelAccumRef.current = 0;
-        wheelCooldownRef.current = now + 260;
+        wheelCooldownRef.current = now + 200;
         handleNext();
-      } else if (wheelAccumRef.current <= -48) {
+      } else if (wheelAccumRef.current <= -36) {
         wheelAccumRef.current = 0;
-        wheelCooldownRef.current = now + 260;
+        wheelCooldownRef.current = now + 200;
         handlePrev();
       }
     };
@@ -218,10 +247,11 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
       {/* 3D Cover-Flow Carousel (supports trackpad horizontal swipe, drag, and touch) */}
       <div
         ref={carouselRef}
-        className={`model5-work-carousel ${dragOffset !== 0 ? 'is-dragging' : ''}`}
+        className="model5-work-carousel"
         onPointerDown={(e) => {
           const target = e.target as HTMLElement;
           if (target.closest('button, input, textarea, a')) return;
+          dragOffsetRef.current = 0;
           pointerDragRef.current = {
             active: true,
             moved: false,
@@ -234,8 +264,9 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
           if (!pointerDragRef.current.active) return;
           const dx = e.clientX - pointerDragRef.current.startX;
           const dy = e.clientY - pointerDragRef.current.startY;
-          if (!pointerDragRef.current.moved && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) {
+          if (!pointerDragRef.current.moved && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
             pointerDragRef.current.moved = true;
+            carouselRef.current?.classList.add('is-dragging');
             try {
               e.currentTarget.setPointerCapture(e.pointerId);
             } catch {
@@ -243,25 +274,48 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
             }
           }
           if (pointerDragRef.current.moved) {
-            setDragOffset(Math.max(-160, Math.min(160, dx)));
+            const clamped = Math.max(-180, Math.min(180, dx));
+            dragOffsetRef.current = clamped;
+            if (dragRafRef.current === null) {
+              dragRafRef.current = window.requestAnimationFrame(() => {
+                dragRafRef.current = null;
+                stageRef.current?.style.setProperty(
+                  '--drag-x',
+                  `${(dragOffsetRef.current * 0.72).toFixed(1)}px`
+                );
+              });
+            }
           }
         }}
         onPointerUp={() => {
           if (!pointerDragRef.current.active) return;
+          if (dragRafRef.current !== null) {
+            window.cancelAnimationFrame(dragRafRef.current);
+            dragRafRef.current = null;
+          }
+          carouselRef.current?.classList.remove('is-dragging');
+          stageRef.current?.style.setProperty('--drag-x', '0px');
+          const finalDrag = dragOffsetRef.current;
+          dragOffsetRef.current = 0;
           if (pointerDragRef.current.moved) {
-            if (dragOffset <= -55) handleNext();
-            else if (dragOffset >= 55) handlePrev();
+            if (finalDrag <= -48) handleNext();
+            else if (finalDrag >= 48) handlePrev();
           }
           pointerDragRef.current.active = false;
-          setDragOffset(0);
           window.setTimeout(() => {
             pointerDragRef.current.moved = false;
           }, 50);
         }}
         onPointerCancel={() => {
+          if (dragRafRef.current !== null) {
+            window.cancelAnimationFrame(dragRafRef.current);
+            dragRafRef.current = null;
+          }
+          carouselRef.current?.classList.remove('is-dragging');
+          stageRef.current?.style.setProperty('--drag-x', '0px');
+          dragOffsetRef.current = 0;
           pointerDragRef.current.active = false;
           pointerDragRef.current.moved = false;
-          setDragOffset(0);
         }}
       >
         <div className="carousel-floor-glow" aria-hidden="true" />
@@ -275,6 +329,7 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
         </button>
 
         <div
+          ref={stageRef}
           className="carousel-stage"
           onClickCapture={(e) => {
             if (pointerDragRef.current.moved) return;
@@ -306,7 +361,7 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
             const isHovered = hoveredIndex === idx;
             const anotherHovered = hoveredIndex !== null && !isHovered;
 
-            const translateX = offset * 270 + dragOffset * 0.65;
+            const translateX = offset * 270;
             const baseRotateY = -offset * 22;
             const baseScale = isCenter ? 1 : Math.max(0.72, 1 - absOffset * 0.14);
 
@@ -319,9 +374,8 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
                 : baseScale;
             const popY = isHovered ? -18 : 0;
             const popRotateY = isHovered
-              ? (isCenter ? 0 : baseRotateY * 0.22) + hoverTilt.ry
+              ? isCenter ? 0 : baseRotateY * 0.22
               : baseRotateY;
-            const popRotateX = isHovered ? hoverTilt.rx : 0;
             const cardOpacity = !visible
               ? 0
               : isHovered
@@ -337,30 +391,42 @@ export const WorksSection: React.FC<WorksSectionProps> = ({
                   isHovered ? 'is-hovered' : ''
                 } ${!visible ? 'is-hidden' : ''}`}
                 style={{
-                  transform: `perspective(1200px) translateX(${translateX}px) translateY(${popY}px) rotateX(${popRotateX}deg) rotateY(${popRotateY}deg) scale(${popScale})`,
+                  ['--tx' as string]: `${translateX}px`,
+                  ['--ty-pop' as string]: `${popY}px`,
+                  ['--ry-base' as string]: `${popRotateY}deg`,
+                  ['--scale' as string]: String(popScale),
+                  transform:
+                    'perspective(1200px) translate3d(calc(var(--tx, 0px) + var(--drag-x, 0px)), var(--ty-pop, 0px), 0) rotateX(var(--tilt-x, 0deg)) rotateY(calc(var(--ry-base, 0deg) + var(--tilt-y, 0deg))) scale(var(--scale, 1))',
                   zIndex: isHovered ? 35 : 10 - absOffset,
                   opacity: cardOpacity,
                   pointerEvents: visible ? 'auto' : 'none',
                 }}
                 onMouseEnter={() => {
-                  if (visible) setHoveredIndex(idx);
+                  if (!visible) return;
+                  setHoveredIndex(idx);
+                  const firstPdf = item.media.find((m) => m.type === 'pdf');
+                  if (firstPdf && isCenter) prefetchPdf(firstPdf.url);
                 }}
                 onMouseMove={(e) => {
-                  if (!visible) return;
+                  if (!visible || pointerDragRef.current.active) return;
                   const rect = e.currentTarget.getBoundingClientRect();
                   const px = (e.clientX - rect.left) / rect.width - 0.5;
                   const py = (e.clientY - rect.top) / rect.height - 0.5;
-                  e.currentTarget.style.setProperty('--px', px.toFixed(3));
-                  e.currentTarget.style.setProperty('--py', py.toFixed(3));
-                  e.currentTarget.style.setProperty('--mx', `${((px + 0.5) * 100).toFixed(1)}%`);
-                  e.currentTarget.style.setProperty('--my', `${((py + 0.5) * 100).toFixed(1)}%`);
-                  setHoverTilt({ rx: -py * 7, ry: px * 9 });
+                  const st = e.currentTarget.style;
+                  st.setProperty('--px', px.toFixed(3));
+                  st.setProperty('--py', py.toFixed(3));
+                  st.setProperty('--mx', `${((px + 0.5) * 100).toFixed(1)}%`);
+                  st.setProperty('--my', `${((py + 0.5) * 100).toFixed(1)}%`);
+                  st.setProperty('--tilt-x', `${(-py * 7).toFixed(2)}deg`);
+                  st.setProperty('--tilt-y', `${(px * 9).toFixed(2)}deg`);
                 }}
                 onMouseLeave={(e) => {
-                  e.currentTarget.style.setProperty('--px', '0');
-                  e.currentTarget.style.setProperty('--py', '0');
+                  const st = e.currentTarget.style;
+                  st.setProperty('--px', '0');
+                  st.setProperty('--py', '0');
+                  st.setProperty('--tilt-x', '0deg');
+                  st.setProperty('--tilt-y', '0deg');
                   setHoveredIndex((curr) => (curr === idx ? null : curr));
-                  setHoverTilt({ rx: 0, ry: 0 });
                 }}
                 onClick={(e) => {
                   if (pointerDragRef.current.moved) return;

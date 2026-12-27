@@ -692,13 +692,17 @@ textarea {
 .carousel-floor-glow {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: -6px;
   transform: translateX(-50%);
-  width: 68%;
-  height: 90px;
+  width: 78%;
+  height: 150px;
   border-radius: 50%;
-  background: rgba(var(--theme-rgb), 0.24);
-  filter: blur(50px);
+  background: radial-gradient(
+    ellipse at center,
+    rgba(var(--theme-rgb), 0.24) 0%,
+    rgba(var(--theme-rgb), 0.08) 45%,
+    transparent 74%
+  );
   pointer-events: none;
 }
 
@@ -720,10 +724,10 @@ textarea {
   background: linear-gradient(145deg, rgba(58, 68, 94, 0.92), rgba(27, 32, 50, 0.96));
   box-shadow: 0 24px 65px rgba(0, 0, 0, 0.55), inset 0 1px rgba(255, 255, 255, 0.14);
   transition:
-    transform 0.42s cubic-bezier(0.22, 1.28, 0.36, 1),
-    opacity 0.3s ease,
-    border-color 0.25s ease,
-    box-shadow 0.35s ease;
+    transform 0.36s cubic-bezier(0.22, 1.16, 0.36, 1),
+    opacity 0.26s ease,
+    border-color 0.22s ease,
+    box-shadow 0.28s ease;
   will-change: transform;
 }
 
@@ -742,9 +746,18 @@ textarea {
 .carousel-card.is-hovered {
   border-color: rgba(var(--theme-rgb), 0.92);
   box-shadow:
-    0 36px 90px rgba(0, 0, 0, 0.8),
-    0 0 48px rgba(var(--theme-rgb), 0.42),
+    0 34px 82px rgba(0, 0, 0, 0.76),
+    0 0 42px rgba(var(--theme-rgb), 0.38),
     inset 0 1px rgba(255, 255, 255, 0.36);
+  transition:
+    transform 0.13s ease-out,
+    opacity 0.22s ease,
+    border-color 0.2s ease,
+    box-shadow 0.22s ease;
+}
+
+.model5-work-carousel.is-dragging .carousel-card {
+  transition: opacity 0.18s ease, border-color 0.18s ease !important;
 }
 
 .work-cover-box {
@@ -790,6 +803,12 @@ textarea {
     transparent 360deg
   );
   animation: rimRotateSlow 7s linear infinite;
+  animation-play-state: paused;
+}
+
+.carousel-card.is-center .work-card-rim-glow::before,
+.carousel-card.is-hovered .work-card-rim-glow::before {
+  animation-play-state: running;
 }
 
 .carousel-card.is-center .work-card-rim-glow {
@@ -807,7 +826,7 @@ textarea {
   display: block;
   translate: calc(var(--px, 0) * -10px) calc(var(--py, 0) * -10px);
   scale: 1.04;
-  transition: translate 0.28s cubic-bezier(0.22, 1, 0.36, 1), scale 0.35s ease;
+  transition: translate 0.12s ease-out, scale 0.24s ease;
 }
 
 .carousel-card.is-hovered .work-cover-box img {
@@ -1235,7 +1254,13 @@ textarea {
     0 0 0 1px rgba(255, 255, 255, 0.14),
     0 0 16px rgba(var(--theme-rgb), 0.42),
     0 22px 54px rgba(0, 0, 0, 0.42);
-  transition: transform 0.25s ease-out;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.m5m3-avatar-frame:hover {
+  transition-duration: 0.11s;
+  transition-timing-function: ease-out;
 }
 
 .avatar-img {
@@ -1246,7 +1271,7 @@ textarea {
   display: block;
   scale: 1.035;
   translate: calc(var(--px, 0) * -9px) calc(var(--py, 0) * -7px);
-  transition: translate 0.26s cubic-bezier(0.22, 1, 0.36, 1), scale 0.32s ease;
+  transition: translate 0.12s ease-out, scale 0.24s ease;
 }
 
 .m5m3-avatar-frame:hover .avatar-img {
@@ -1703,14 +1728,17 @@ textarea {
 
 .m5m3-timeline-spine-fill {
   width: 100%;
+  height: 100%;
+  transform-origin: top center;
+  transform: scaleY(0);
   background: linear-gradient(
     to bottom,
     rgba(var(--theme-rgb), 0.45),
     var(--theme) 85%,
     #ffffff
   );
-  box-shadow: 0 0 16px var(--theme);
-  transition: height 0.14s ease-out;
+  box-shadow: 0 0 14px var(--theme);
+  will-change: transform;
 }
 
 .m5m3-timeline-row {
@@ -1725,11 +1753,9 @@ textarea {
 .m5m3-col-left,
 .m5m3-col-right {
   opacity: 0;
-  filter: blur(4px);
   transition:
-    opacity 0.68s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.68s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.55s ease;
+    opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.56s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .m5m3-col-left {
@@ -1791,6 +1817,7 @@ textarea {
 }
 
 .m5m3-timeline-card {
+  contain: layout style;
   padding: 20px 24px;
   border-radius: 18px;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -2377,10 +2404,10 @@ textarea {
   background: radial-gradient(
     circle at 50% 28%,
     rgba(var(--theme-rgb), 0.1),
-    rgba(3, 7, 16, 0.24) 68%
+    rgba(3, 7, 16, 0.28) 68%
   );
-  backdrop-filter: blur(6px) saturate(125%);
-  -webkit-backdrop-filter: blur(6px) saturate(125%);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2391,16 +2418,18 @@ textarea {
   width: min(740px, 100%);
   max-height: 90vh;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 24px;
   border-radius: 26px;
   background: linear-gradient(
     155deg,
     rgba(255, 255, 255, 0.12) 0%,
-    rgba(16, 26, 48, 0.26) 46%,
+    rgba(16, 26, 48, 0.28) 46%,
     rgba(var(--theme-rgb), 0.1) 100%
   );
-  backdrop-filter: blur(28px) saturate(190%) brightness(1.12);
-  -webkit-backdrop-filter: blur(28px) saturate(190%) brightness(1.12);
+  backdrop-filter: blur(18px) saturate(155%) brightness(1.08);
+  -webkit-backdrop-filter: blur(18px) saturate(155%) brightness(1.08);
   border: 1px solid rgba(255, 255, 255, 0.3);
   box-shadow:
     0 32px 90px rgba(0, 0, 0, 0.45),
@@ -2631,6 +2660,7 @@ textarea {
 }
 
 .detail-media-card {
+  contain: layout style;
   border-radius: 18px;
   overflow: clip;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -2799,9 +2829,8 @@ textarea {
   gap: 8px;
   padding: 9px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(16, 26, 48, 0.38);
-  backdrop-filter: blur(16px) saturate(150%);
-  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  background: rgba(14, 24, 44, 0.86);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .video-volume-slider {
@@ -2848,9 +2877,8 @@ textarea {
   gap: 10px;
   padding: 10px 14px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(14, 24, 46, 0.42);
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: rgba(12, 21, 40, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 .detail-pdf-wrap.is-fullscreen .detail-pdf-bar {
@@ -3136,11 +3164,39 @@ textarea {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   text-align: center;
   color: var(--muted);
   font-size: 13px;
   background: rgba(255, 255, 255, 0.03);
+}
+
+.pdf-skeleton-box {
+  min-height: 220px;
+}
+
+.pdf-loading-shimmer {
+  width: 150px;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  position: relative;
+  overflow: hidden;
+}
+
+.pdf-loading-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, transparent, var(--theme), transparent);
+  animation: pdfShimmerSlide 1.1s ease-in-out infinite;
+}
+
+@keyframes pdfShimmerSlide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(220%); }
 }
 
 .video-error-box {

@@ -22,6 +22,7 @@ import {
 import { WorkIntroPanel, WorkItem, WorkMediaItem } from '../types/portfolio';
 import { deleteMediaBlob, publicAssetUrl, resolveMediaUrl, saveMediaBlob } from '../utils/mediaDb';
 import { copyTextToClipboard } from '../utils/clipboard';
+import { prefetchPdf } from '../utils/pdfCache';
 import { InlineText } from './InlineText';
 import { PdfBookViewer } from './PdfBookViewer';
 
@@ -70,6 +71,8 @@ const ResolvedMediaImg: React.FC<{
       className={className}
       style={style}
       draggable={draggable}
+      decoding="async"
+      loading="lazy"
       onClick={onClick}
     />
   );
@@ -334,6 +337,13 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
 
   const imageMedia = work.media.filter((m) => m.type === 'image');
   const pdfMedia = work.media.filter((m) => m.type === 'pdf');
+  const firstPdfId = pdfMedia[0]?.id ?? null;
+  const targetFsIdx = fullscreenPdf
+    ? pdfMedia.findIndex((p) => p.id === fullscreenPdf.mediaId)
+    : -1;
+  const targetPrefixReady =
+    targetFsIdx >= 0 &&
+    pdfMedia.slice(0, targetFsIdx + 1).every((p) => readyFsPdfIds.includes(p.id));
   const imagesCount = imageMedia.length;
   const videosCount = work.media.filter((m) => m.type === 'video').length;
   const pdfsCount = pdfMedia.length;
@@ -868,7 +878,13 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
                       url={item.url}
                       caption={item.caption}
                       editable={!isPreview}
+                      priority={item.id === firstPdfId}
                       scrollRoot={modalScrollEl}
+                      onReady={() => {
+                        if (item.id === firstPdfId && pdfMedia[1]) {
+                          prefetchPdf(pdfMedia[1].url);
+                        }
+                      }}
                       onRename={(next) => handleRenameMedia(item.id, next)}
                       onExpand={(pageNumber = 1) => {
                         setReadyFsPdfIds([]);
@@ -987,7 +1003,7 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
               else e.stopPropagation();
             }}
           >
-            {pdfMedia.map((pdf) => (
+            {pdfMedia.map((pdf, fsIdx) => (
               <div
                 key={`fs-${pdf.id}`}
                 ref={(el) => {
@@ -1001,13 +1017,14 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
                   caption={pdf.caption}
                   editable={!isPreview}
                   fullscreen
+                  priority={targetFsIdx < 0 || fsIdx <= targetFsIdx}
                   onRename={(next) => handleRenameMedia(pdf.id, next)}
                   initialPage={
                     pdf.id === fullscreenPdf.mediaId
                       ? fullscreenPdf.pageNumber
                       : undefined
                   }
-                  readyToScroll={readyFsPdfIds.length >= pdfMedia.length}
+                  readyToScroll={targetPrefixReady}
                   scrollRoot={fullscreenScrollEl}
                   onReady={() =>
                     setReadyFsPdfIds((prev) =>

@@ -25,5 +25,5 @@ export const ResolvedImg: React.FC<ResolvedImgProps> = ({ src, ...rest }) => {
   }, [src]);
 
   if (!resolved) return null;
-  return <img src={resolved} {...rest} />;
+  return <img src={resolved} decoding={rest.decoding ?? 'async'} {...rest} />;
 };
