@@ -3119,9 +3119,10 @@ textarea {
 .lightbox-pdf-top-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 10px;
-  flex-wrap: nowrap;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
   max-width: 100%;
 }
 
@@ -3129,11 +3130,19 @@ textarea {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  scrollbar-width: none;
+}
+
+.lightbox-pdf-pills::-webkit-scrollbar {
+  display: none;
 }
 
 .lightbox-pdf-pills .media-jump-pill {
   max-width: 170px;
+  flex-shrink: 0;
 }
 
 .video-url-bar {
@@ -3232,14 +3241,16 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px 16px;
 }
 
 .lightbox-caption {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  min-width: 0;
+  flex: 1 1 260px;
+  min-width: 220px;
 }
 
 .lightbox-caption strong {
