@@ -955,34 +955,16 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
             setFullscreenPdf(null);
           }}
         >
-          <div className="lightbox-topbar" onClick={(e) => e.stopPropagation()}>
-            <div className="lightbox-caption">
-              <strong>{work.title}</strong>
-              <span>
-                {pdfMedia.find((p) => p.id === fullscreenPdf.mediaId)?.caption ||
-                  'PDF 连续放大浏览'}
-                {' · '}滚轮上下连续滑动跨文档浏览 · Esc 退出
-              </span>
-            </div>
-            <div className="lightbox-pdf-top-actions">
-              {pdfMedia.length > 1 && (
-                <div className="lightbox-pdf-pills">
-                  {pdfMedia.map((pdf, idx) => (
-                    <button
-                      key={`fs-jump-${pdf.id}`}
-                      type="button"
-                      className="media-jump-pill"
-                      onClick={() => {
-                        const el = fullscreenPdfRefs.current.get(pdf.id);
-                        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                      }}
-                    >
-                      <span className="jump-type">PDF {idx + 1}</span>
-                      <span>{pdf.caption || `文档 ${idx + 1}`}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+          <div className="lightbox-topbar is-pdf-topbar" onClick={(e) => e.stopPropagation()}>
+            <div className="lightbox-pdf-head-row">
+              <div className="lightbox-caption">
+                <strong>{work.title}</strong>
+                <span>
+                  {pdfMedia.find((p) => p.id === fullscreenPdf.mediaId)?.caption ||
+                    'PDF 连续放大浏览'}
+                  {' · '}滚轮上下连续滑动跨文档浏览 · Esc 退出
+                </span>
+              </div>
               <div className="lightbox-controls">
                 <button
                   type="button"
@@ -994,6 +976,24 @@ export const WorkDetailModal: React.FC<WorkDetailModalProps> = ({
                 </button>
               </div>
             </div>
+            {pdfMedia.length > 1 && (
+              <div className="lightbox-pdf-pills">
+                {pdfMedia.map((pdf, idx) => (
+                  <button
+                    key={`fs-jump-${pdf.id}`}
+                    type="button"
+                    className="media-jump-pill"
+                    onClick={() => {
+                      const el = fullscreenPdfRefs.current.get(pdf.id);
+                      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }}
+                  >
+                    <span className="jump-type">PDF {idx + 1}</span>
+                    <span>{pdf.caption || `文档 ${idx + 1}`}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div
             ref={setFullscreenScrollEl}

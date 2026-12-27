@@ -3116,37 +3116,30 @@ textarea {
   flex-shrink: 0;
 }
 
-.lightbox-pdf-top-actions {
+.lightbox-topbar.is-pdf-topbar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.lightbox-pdf-head-row {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  flex: 1 1 auto;
-  min-width: 0;
-  max-width: 100%;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
 }
 
 .lightbox-pdf-pills {
   display: flex;
   align-items: center;
   gap: 6px;
-  flex-wrap: nowrap;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.lightbox-pdf-top-actions .lightbox-controls {
-  flex-shrink: 0;
-}
-
-.lightbox-pdf-pills::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
+  width: 100%;
 }
 
 .lightbox-pdf-pills .media-jump-pill {
-  max-width: 170px;
+  max-width: 180px;
   flex-shrink: 0;
 }
 
