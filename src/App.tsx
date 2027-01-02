@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArchiveRestore, RotateCcw } from 'lucide-react';
 import { DEFAULT_PORTFOLIO } from './data/defaultPortfolio';
+import publishedSnapshot from '../public/published/portfolio.json';
 import { PortfolioData, SectionConfig, SectionId } from './types/portfolio';
 import { getContrastInk, hexToRgb } from './utils/color';
 import { publicAssetUrl } from './utils/mediaDb';
@@ -26,8 +27,23 @@ const STORAGE_KEY = 'portfolio_exhibition_3d_v4';
 const STORAGE_BACKUP_KEY = 'portfolio_exhibition_3d_backup_v4';
 export const IS_PUBLIC_SITE = import.meta.env.VITE_PUBLIC_SHOWCASE === 'true';
 
+function applyThemeVars(themeColor: string) {
+  const { r, g, b } = hexToRgb(themeColor);
+  const ink = getContrastInk(themeColor);
+  const root = document.documentElement;
+  root.style.setProperty('--theme', themeColor);
+  root.style.setProperty('--theme-rgb', `${r}, ${g}, ${b}`);
+  root.style.setProperty('--theme-ink', ink);
+}
+
 function loadInitialData(): PortfolioData {
-  if (IS_PUBLIC_SITE) return DEFAULT_PORTFOLIO;
+  if (IS_PUBLIC_SITE) {
+    const snap = publishedSnapshot as unknown as PortfolioData;
+    const initial =
+      snap && snap.hero && snap.works && snap.about ? snap : DEFAULT_PORTFOLIO;
+    applyThemeVars(initial.themeColor);
+    return initial;
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -55,16 +71,19 @@ function loadInitialData(): PortfolioData {
                 item.description?.includes('等十余项荣誉') ? defaultAwards : [item]
               )
             : parsed.experience.items;
-        return {
+        const resolved = {
           ...parsed,
           works: { ...parsed.works, items: nextWorksItems },
           experience: { ...parsed.experience, items: nextExp },
         };
+        applyThemeVars(resolved.themeColor);
+        return resolved;
       }
     }
   } catch {
     // ignore storage errors
   }
+  applyThemeVars(DEFAULT_PORTFOLIO.themeColor);
   return DEFAULT_PORTFOLIO;
 }
 
@@ -127,14 +146,8 @@ export const App: React.FC = () => {
   }, [resetUndoData]);
 
   // Sync theme CSS variables dynamically
-  // Scroll-spy active section tracking
   useEffect(() => {
-    const { r, g, b } = hexToRgb(data.themeColor);
-    const ink = getContrastInk(data.themeColor);
-    const root = document.documentElement;
-    root.style.setProperty('--theme', data.themeColor);
-    root.style.setProperty('--theme-rgb', `${r}, ${g}, ${b}`);
-    root.style.setProperty('--theme-ink', ink);
+    applyThemeVars(data.themeColor);
   }, [data.themeColor]);
 
   // Debounced auto-save to localStorage (local editor only)

@@ -1,7 +1,7 @@
 import { PortfolioData } from '../types/portfolio';
 
 export const DEFAULT_PORTFOLIO: PortfolioData = {
-  themeColor: '#00B8A9',
+  themeColor: '#E2E8F0',
   characterGender: 'male',
   hero: {
     eyebrow: 'C H E N   J I A J I N',
